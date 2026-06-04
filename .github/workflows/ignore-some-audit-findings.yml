@@ -8,17 +8,20 @@ permissions:
 
 jobs:
   create-pr:
+    if: startsWith(github.event.issue.title, 'Audit finding:') &&
+        contains(github.event.issue.labels.*.name, 'bot/type/audit') &&
+        github.event.issue.user.login == 'brave-builds'
     runs-on: ubuntu-slim
-    env:
-      GH_TOKEN: ${{ secrets.AUDIT_CONFIG_TOKEN }}
-      IGNORE_PAT: 'cwe-133|cwe-400|cwe-1050|cwe-1333|denial of service|dos|redos|resource exhaustion|regexp|rxdos'
-      ISSUE_TITLE: ${{ github.event.issue.title }}
-      ISSUE_URL: ${{ github.event.issue.html_url }}
+    outputs:
+      match: ${{ steps.check.outputs.match }}
+      advisory_id: ${{ steps.check.outputs.advisory_id }}
     steps:
-      - name: Trigger the creation of an audit-config PR to ignore an audit finding if it matches the specified criteria
-        if: startsWith(github.event.issue.title, 'Audit finding:') &&
-            contains(github.event.issue.labels.*.name, 'bot/type/audit') &&
-            github.event.issue.user.login == 'brave-builds'
+      - name: Check if finding should be ignored
+        id: check
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          IGNORE_PAT: 'cwe-133|cwe-400|cwe-1050|cwe-1333|denial of service|dos|redos|resource exhaustion|regexp|rxdos'
+          ISSUE_TITLE: ${{ github.event.issue.title }}
         run: |
           set -eEo pipefail
           shopt -s inherit_errexit
@@ -28,9 +31,22 @@ jobs:
                   -q '.cwes[].cwe_id + "\n" + .summary + "\n" + .description')"
 
               if grep -qwiE "${IGNORE_PAT:?}" <<<"${advisory_details:?}"; then
-                  gh -R "${GITHUB_REPOSITORY_OWNER:?}"/audit-config workflow run create_pull_request.yml \
-                      -f advisory="${advisory_id:?}" \
-                      -f issue="${ISSUE_URL:?}"
-                  echo "Opened a PR to ignore $advisory_id"|tee "${GITHUB_STEP_SUMMARY:?}"
+                  echo "advisory_id=$advisory_id" >> "$GITHUB_OUTPUT"
+                  echo "match=true" >> "$GITHUB_OUTPUT"
               fi
           fi
+
+      - name: Trigger the creation of an audit-config PR to ignore an audit finding
+        if: steps.check.outputs.match == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.AUDIT_CONFIG_TOKEN }}
+          ADVISORY_ID: ${{ steps.check.outputs.advisory_id }}
+          ISSUE_URL: ${{ github.event.issue.html_url }}
+        run: |
+          set -eEo pipefail
+          shopt -s inherit_errexit
+
+          gh -R "${GITHUB_REPOSITORY_OWNER:?}"/audit-config workflow run create_pull_request.yml \
+              -f advisory="${ADVISORY_ID:?}" \
+              -f issue="${ISSUE_URL:?}"
+          echo "Opened a PR to ignore $ADVISORY_ID"|tee "${GITHUB_STEP_SUMMARY:?}"
