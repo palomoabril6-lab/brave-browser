@@ -10,10 +10,11 @@ permissions:
 jobs:
   autoclose:
     runs-on: ubuntu-slim
-    env:
-      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
-      - run: |
+      - name: Autoclose inactive audit issues
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
           set -eEo pipefail
           shopt -s inherit_errexit
 
