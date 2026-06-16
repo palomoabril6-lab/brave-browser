@@ -10,10 +10,11 @@ permissions:
 jobs:
   autoclose:
     runs-on: ubuntu-slim
-    env:
-      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    timeout-minutes: 5
     steps:
-      - run: |
+      - env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
           set -eEo pipefail
           shopt -s inherit_errexit
 
