@@ -1,0 +1,4 @@
+## 2025-06-21 - GitHub Action Hardening
+**Vulnerability:** Command injection and excessive secret exposure in GitHub Actions.
+**Learning:** Referencing untrusted data like `${{ github.event.issue.title }}` directly in shell scripts can lead to command injection. Also, using a highly privileged secret (like a custom token) for all steps in a job increases the risk of it being leaked if a less trusted step is compromised.
+**Prevention:** Always map untrusted data to environment variables and reference them using shell syntax (e.g., `"$VAR"`). Use the standard `GITHUB_TOKEN` for read-only tasks and only use privileged tokens in the specific steps where they are required. Move `if` conditions to the job level to prevent unnecessary runner starts and potential secret exposure. Always add `timeout-minutes` to prevent hung jobs from consuming resources.
