@@ -1,5 +1,6 @@
+---
 name: Autoclose audit issues
-on:
+"on":
   schedule:
     - cron: '0 10 * * 1'
   workflow_dispatch:
@@ -10,21 +11,33 @@ permissions:
 jobs:
   autoclose:
     runs-on: ubuntu-slim
-    env:
-      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    timeout-minutes: 5
     steps:
-      - run: |
+      - name: Autoclose audit issues
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
           set -eEo pipefail
           shopt -s inherit_errexit
 
+          # yamllint disable-line rule:line-length
+          Q1='.[] | "\(.number)\t\((.comments | sort_by(.createdAt)'
+          Q2='| .[-1].createdAt) // .createdAt)"'
+
           while read -r number last_active; do
-              if (( ($(date +%s) - $(date -d "${last_active:?}" +%s)) / 86400 > 30 )); then
+              CURR_DATE_S=$(date +%s)
+              LAST_ACTIVE_S=$(date -d "${last_active:?}" +%s)
+
+              if (( (CURR_DATE_S - LAST_ACTIVE_S) / 86400 > 30 )); then
                   sleep 5
-                  gh issue close -R "$GITHUB_REPOSITORY" "${number:?}" -c "Autoclosing due to inactivity"
+                  gh issue close \
+                      -R "$GITHUB_REPOSITORY" \
+                      "${number:?}" \
+                      -c "Autoclosing due to inactivity"
               fi
           done < <(gh issue list \
               -R "${GITHUB_REPOSITORY:?}" \
               -l bot/type/audit \
               -S sort:updated-asc \
               --json number,createdAt,comments \
-              -q '.[]|"\(.number)\t\((.comments|sort_by(.createdAt)|.[-1].createdAt) // .createdAt)"')
+              -q "${Q1}${Q2}")

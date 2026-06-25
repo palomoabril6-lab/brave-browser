@@ -1,0 +1,4 @@
+## 2025-05-15 - Privileged Token Exposure in GitHub Actions
+**Vulnerability:** Job-level environment variables for secrets (e.g., `AUDIT_CONFIG_TOKEN`) exposed highly privileged tokens to every step and command in the runner, including read-only API calls.
+**Learning:** Defaulting to job-level environment variables is a common but insecure pattern that violates the principle of least privilege. In this repo, a cross-repository trigger token was being used for standard read-only GitHub API calls when the default `GITHUB_TOKEN` would have sufficed.
+**Prevention:** Always scope privileged secrets to the specific step or command that requires them. Use job-level `if` conditions to prevent runner execution for unauthorized actors, and explicitly define `permissions` at the job level to restrict the default `GITHUB_TOKEN` capabilities.
