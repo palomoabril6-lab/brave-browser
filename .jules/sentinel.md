@@ -1,0 +1,4 @@
+## 2025-05-15 - GitHub Action Injection Hardening
+**Vulnerability:** Potential command or script injection via direct interpolation of untrusted GitHub event data (issue titles, user logins) into workflow steps.
+**Learning:** Even when used in `with` inputs for actions, untrusted data should be mapped to environment variables to provide defense-in-depth and prevent accidental injection if steps are converted to `run` scripts. Job-level permissions are essential when any specific permission is granted, as others default to 'none'.
+**Prevention:** Always map `github.event` data to step-level `env` variables. Define `permissions` explicitly at the job level (including `contents: read` if the job needs to read repo files) and use `timeout-minutes` to mitigate resource exhaustion or hanging processes from malicious input.
